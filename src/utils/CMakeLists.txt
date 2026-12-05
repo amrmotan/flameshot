@@ -42,3 +42,15 @@ IF (WIN32)
     PRIVATE winlnkfileparse.cpp
   )
 ENDIF()
+
+if (ENABLE_OCR)
+  target_sources(
+    flameshot
+    PRIVATE ocr/ocrengine.h
+            ocr/ocrresult.h
+            ocr/ocrservice.h
+            ocr/ocrservice.cpp
+            ocr/tesseractengine.h
+            ocr/tesseractengine.cpp
+  )
+endif()

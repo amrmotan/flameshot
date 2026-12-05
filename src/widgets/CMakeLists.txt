@@ -66,3 +66,12 @@ if (NOT DISABLE_UPDATE_CHECKER)
             updatenotificationwidget.cpp
     )
 endif()
+
+if (ENABLE_OCR)
+    target_sources(
+            flameshot
+            PRIVATE
+            ocrresultdialog.h
+            ocrresultdialog.cpp
+    )
+endif()

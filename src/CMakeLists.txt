@@ -19,6 +19,10 @@ find_package(
 )
 endif()
 
+if (ENABLE_OCR)
+    find_package(Qt${QT_VERSION_MAJOR} CONFIG REQUIRED Concurrent)
+endif()
+
 if (USE_WAYLAND_CLIPBOARD)
     find_package(KF6GuiAddons)
 endif()
@@ -201,6 +205,57 @@ target_link_libraries(
         flameshot
         Qt${QT_VERSION_MAJOR}::DBus
 )
+endif()
+
+if (ENABLE_OCR)
+    set(TESSERACT_TARGET "")
+
+    find_package(Tesseract CONFIG QUIET)
+    if (TARGET Tesseract::libtesseract)
+        set(TESSERACT_TARGET Tesseract::libtesseract)
+    endif()
+
+    find_package(PkgConfig QUIET)
+    if (PkgConfig_FOUND)
+        pkg_check_modules(TESSERACT QUIET IMPORTED_TARGET tesseract)
+        pkg_check_modules(LEPTONICA QUIET IMPORTED_TARGET lept)
+    endif()
+
+    if (TARGET PkgConfig::TESSERACT)
+        set(TESSERACT_TARGET PkgConfig::TESSERACT)
+    elseif (NOT TESSERACT_TARGET)
+        find_path(TESSERACT_INCLUDE_DIR NAMES tesseract/baseapi.h)
+        find_library(TESSERACT_LIBRARY NAMES tesseract)
+        if (TESSERACT_INCLUDE_DIR AND TESSERACT_LIBRARY)
+            add_library(flameshot_tesseract UNKNOWN IMPORTED)
+            set_target_properties(flameshot_tesseract PROPERTIES
+                IMPORTED_LOCATION "${TESSERACT_LIBRARY}"
+                INTERFACE_INCLUDE_DIRECTORIES "${TESSERACT_INCLUDE_DIR}")
+            set(TESSERACT_TARGET flameshot_tesseract)
+        endif()
+    endif()
+
+    if (NOT TESSERACT_TARGET)
+        message(FATAL_ERROR
+            "ENABLE_OCR is ON but Tesseract was not found. Install the "
+            "Tesseract development package or disable ENABLE_OCR.")
+    endif()
+
+    target_compile_definitions(flameshot PRIVATE ENABLE_OCR)
+    target_link_libraries(
+        flameshot
+        ${TESSERACT_TARGET}
+        Qt${QT_VERSION_MAJOR}::Concurrent
+    )
+
+    if (TARGET PkgConfig::LEPTONICA)
+        target_link_libraries(flameshot PkgConfig::LEPTONICA)
+    else()
+        find_library(LEPTONICA_LIBRARY NAMES lept leptonica)
+        if (LEPTONICA_LIBRARY)
+            target_link_libraries(flameshot ${LEPTONICA_LIBRARY})
+        endif()
+    endif()
 endif()
 
 if (USE_KDSINGLEAPPLICATION)

@@ -41,4 +41,8 @@ private:
     void initWidgets();
     void initOpacitySlider();
     void initTranslations();
+#ifdef ENABLE_OCR
+    void initOcrLanguages();
+    QComboBox* m_ocrLanguageSelect;
+#endif
 };

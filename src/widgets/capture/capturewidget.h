@@ -93,6 +93,9 @@ private slots:
     void onGridSizeChanged(int size);
 
     void startColorGrab();
+#ifdef ENABLE_OCR
+    void startOcrRecognition();
+#endif
 
 public:
     void removeToolObject(int index = -1);

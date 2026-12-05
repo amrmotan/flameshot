@@ -46,6 +46,9 @@ target_sources(flameshot PRIVATE redo/redotool.h redo/redotool.cpp)
 target_sources(flameshot PRIVATE save/savetool.h save/savetool.cpp)
 target_sources(flameshot PRIVATE accept/accepttool.h accept/accepttool.cpp)
 target_sources(flameshot PRIVATE invert/inverttool.h invert/inverttool.cpp)
+if (ENABLE_OCR)
+target_sources(flameshot PRIVATE ocr/ocrtool.h ocr/ocrtool.cpp)
+endif()
 target_sources(flameshot PRIVATE selection/selectiontool.h selection/selectiontool.cpp)
 target_sources(
   flameshot

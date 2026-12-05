@@ -43,6 +43,15 @@
 #include "widgets/updatenotificationwidget.h"
 #endif
 
+#ifdef ENABLE_OCR
+#include "core/flameshotdaemon.h"
+#include "utils/ocr/ocrresult.h"
+#include "utils/ocr/ocrservice.h"
+#include "widgets/ocrresultdialog.h"
+
+#include <QFutureWatcher>
+#endif
+
 #define MOUSE_DISTANCE_TO_START_MOVING 3
 
 auto const MOUSE_WHEEL_TRESHOLD = 60;
@@ -1513,10 +1522,56 @@ void CaptureWidget::handleToolSignal(CaptureTool::Request r)
             }
             break;
         }
+        case CaptureTool::REQ_OCR_SELECTION:
+#ifdef ENABLE_OCR
+            startOcrRecognition();
+#endif
+            break;
         default:
             break;
     }
 }
+
+#ifdef ENABLE_OCR
+void CaptureWidget::startOcrRecognition()
+{
+    const QPixmap capture = m_context.selectedScreenshotArea();
+    if (capture.isNull()) {
+        m_notifierBox->showMessage(tr("Nothing to recognize"));
+        return;
+    }
+
+    QString language = ConfigHandler().ocrLanguage().trimmed();
+    if (language.isEmpty()) {
+        language = QStringLiteral("eng");
+    }
+
+    m_notifierBox->showMessage(tr("Recognizing text..."));
+
+    auto* watcher = new QFutureWatcher<OcrResult>(this);
+    connect(
+      watcher, &QFutureWatcher<OcrResult>::finished, this, [this, watcher]() {
+          const OcrResult result = watcher->result();
+          watcher->deleteLater();
+
+          if (!result.success) {
+              m_notifierBox->showMessage(result.error.isEmpty()
+                                           ? tr("No text was recognized.")
+                                           : result.error);
+              return;
+          }
+
+          FlameshotDaemon::copyToClipboard(result.text,
+                                           tr("Text copied to clipboard"));
+
+          auto* dialog = new OcrResultDialog(result.text, this);
+          dialog->show();
+          dialog->raise();
+          dialog->activateWindow();
+      });
+    watcher->setFuture(OcrService::recognize(capture.toImage(), language));
+}
+#endif
 
 /**
  * Was setDrawThickness

@@ -8,11 +8,38 @@
 #include "config/uicoloreditor.h"
 #include "utils/confighandler.h"
 
+#ifdef ENABLE_OCR
+#include "utils/ocr/ocrservice.h"
+#endif
+
 #include <QCompleter>
 #include <QDirIterator>
 #include <QHBoxLayout>
+#include <QHash>
 #include <QLabel>
 #include <QMessageBox>
+
+#ifdef ENABLE_OCR
+namespace {
+
+QString ocrLanguageName(const QString& code)
+{
+    static const QHash<QString, QString> names = {
+        { QStringLiteral("eng"), QStringLiteral("English (eng)") },
+        { QStringLiteral("ara"), QStringLiteral("Arabic (ara)") },
+        { QStringLiteral("heb"), QStringLiteral("Hebrew (heb)") },
+        { QStringLiteral("spa"), QStringLiteral("Spanish (spa)") },
+        { QStringLiteral("rus"), QStringLiteral("Russian (rus)") },
+        { QStringLiteral("chi_sim"),
+          QStringLiteral("Chinese Simplified (chi_sim)") },
+        { QStringLiteral("fra"), QStringLiteral("French (fra)") },
+        { QStringLiteral("hin"), QStringLiteral("Hindi (hin)") }
+    };
+    return names.value(code, code);
+}
+
+} // namespace
+#endif
 
 VisualsEditor::VisualsEditor(QWidget* parent)
   : QWidget(parent)
@@ -62,6 +89,9 @@ void VisualsEditor::initOpacitySlider()
 void VisualsEditor::initWidgets()
 {
     initTranslations();
+#ifdef ENABLE_OCR
+    initOcrLanguages();
+#endif
 
     m_tabWidget = new QTabWidget();
     m_layout->addWidget(m_tabWidget);
@@ -161,3 +191,50 @@ void VisualsEditor::initTranslations()
     localLayout->addStretch();
     m_layout->addLayout(localLayout);
 }
+
+#ifdef ENABLE_OCR
+void VisualsEditor::initOcrLanguages()
+{
+    auto* localLayout = new QHBoxLayout();
+    localLayout->addWidget(new QLabel(tr("OCR language")));
+
+    m_ocrLanguageSelect = new QComboBox(this);
+    m_ocrLanguageSelect->addItem(tr("Automatic (all installed)"),
+                                 QStringLiteral("auto"));
+
+    const QStringList languages = OcrService::availableLanguages();
+    for (const QString& code : languages) {
+        m_ocrLanguageSelect->addItem(ocrLanguageName(code), code);
+    }
+
+    QString configured = ConfigHandler().ocrLanguage().trimmed();
+    if (configured.isEmpty()) {
+        configured = QStringLiteral("auto");
+    }
+    int index = m_ocrLanguageSelect->findData(configured);
+    if (index < 0) {
+        // Preserve a manually configured list or an uninstalled language.
+        m_ocrLanguageSelect->addItem(configured, configured);
+        index = m_ocrLanguageSelect->count() - 1;
+    }
+    m_ocrLanguageSelect->setCurrentIndex(index);
+
+    connect(m_ocrLanguageSelect,
+            QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this,
+            [this](int currentIndex) {
+                ConfigHandler().setOcrLanguage(
+                  m_ocrLanguageSelect->itemData(currentIndex).toString());
+            });
+
+    if (languages.isEmpty()) {
+        m_ocrLanguageSelect->setToolTip(
+          tr("No Tesseract language data was found. Install language packs "
+             "to enable OCR."));
+    }
+
+    localLayout->addWidget(m_ocrLanguageSelect);
+    localLayout->addStretch();
+    m_layout->addLayout(localLayout);
+}
+#endif
